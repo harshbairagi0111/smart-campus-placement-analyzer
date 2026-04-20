@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>API Diagnostics - PlacementPrep</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #F4F5F9; padding: 40px; }
+        .container { max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        h1 { color: #5C38ED; margin-bottom: 10px; }
+        .status-box { padding: 20px; border-radius: 12px; margin: 15px 0; font-size: 0.95em; }
+        .success { background: #F0FDF4; border: 1px solid #BBF7D0; color: #166534; }
+        .error { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
+        .warning { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; }
+        button { background: #5C38ED; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 1em; }
+        button:hover { opacity: 0.9; }
+        .spinner { width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: white; animation: spin 0.8s linear infinite; display: inline-block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        pre { background: #f4f4f4; padding: 15px; border-radius: 8px; overflow-x: auto; font-size: 0.85em; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 API Diagnostics</h1>
+        <p style="color: #6B7280; margin-bottom: 20px;">Test if your Gemini API is working correctly</p>
+        
+        <button onclick="testAPI()" id="testBtn">
+            <span id="btnText">🧪 Test API Connection</span>
+        </button>
+        
+        <div id="results" style="margin-top: 20px;"></div>
+    </div>
+
+    <script>
+        const API_URL = window.location.origin.includes('localhost') ? 'http://localhost:5000/api' : '/api';
+        let authToken = localStorage.getItem('token') || '';
+
+        async function testAPI() {
+            const btn = document.getElementById('testBtn');
+            const btnText = document.getElementById('btnText');
+            const results = document.getElementById('results');
+            
+            btn.disabled = true;
+            btnText.innerHTML = '<div class="spinner"></div> Testing...';
+            results.innerHTML = '<p style="color: #6B7280;">Testing connection... ⏳</p>';
+            
+            try {
+                const response = await fetch(`${API_URL}/system/status`, {
+                    headers: authToken ? { 'Authorization': `Bearer ${authToken}` } : {}
+                });
+                const data = await response.json();
+                
+                let html = '';
+                
+                // API Key Status
+                if (data.apiKeyConfigured) {
+                    html += `<div class="status-box success"><strong>✅ API Key:</strong> Found in .env file</div>`;
+                } else {
+                    html += `<div class="status-box error"><strong>❌ API Key:</strong> NOT FOUND in .env file<br>Add GEMINI_API_KEY to server/.env and restart server</div>`;
+                }
+                
+                // API Working Status
+                if (data.apiWorking) {
+                    html += `<div class="status-box success"><strong>🟢 API Status:</strong> ${data.message}<br><small>Model: ${data.currentModel}</small></div>`;
+                } else {
+                    html += `<div class="status-box error"><strong>🔴 API Status:</strong> ${data.message}</div>`;
+                }
+                
+                // AI Recommendation
+                if (data.recommendation) {
+                    html += `<div class="status-box warning"><strong>🤖 AI Says:</strong><br>${data.recommendation.replace(/\n/g, '<br>')}</div>`;
+                }
+                
+                // Raw JSON for debugging
+                html += `<details style="margin-top: 15px;"><summary style="cursor: pointer; color: #5C38ED; font-weight: 600;">📄 View Raw Response</summary><pre>${JSON.stringify(data, null, 2)}</pre></details>`;
+                
+                results.innerHTML = html;
+                
+            } catch (error) {
+                results.innerHTML = `
+                    <div class="status-box error">
+                        <strong>❌ Connection Failed</strong><br>
+                        ${error.message}<br><br>
+                        <small>Make sure:
+                        <ul>
+                            <li>Server is running (npm start)</li>
+                            <li>You are logged in to the main app first</li>
+                            <li>URL is http://localhost:5000</li>
+                        </ul></small>
+                    </div>
+                `;
+            } finally {
+                btn.disabled = false;
+                btnText.textContent = '🧪 Test API Connection';
+            }
+        }
+        
+        // Auto-test on load
+        window.onload = testAPI;
+    </script>
+</body>
+</html>
